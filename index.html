@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InstaForensic — Analisis Artefak Bukti Digital Login Instagram</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<style>
+  :root{
+    --bg: #0a0a0a;
+    --bg-soft: #0f0f0f;
+    --card: #161616;
+    --card-2: #1c1c1c;
+    --border: #272727;
+    --border-soft: #1f1f1f;
+    --pink: #ff2d78;
+    --pink-dim: #ff2d7826;
+    --pink-glow: #ff2d7855;
+    --text: #f4f2f0;
+    --text-dim: #9a9692;
+    --text-faint: #5e5b58;
+    --green: #36d399;
+    --green-dim: #36d39922;
+    --orange: #ffa53d;
+    --orange-dim: #ffa53d22;
+    --red: #ff4d6a;
+    --red-dim: #ff4d6a22;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --serif: "Playfair Display", Georgia, serif;
+    --sans: "DM Sans", -apple-system, sans-serif;
+    --mono: "DM Mono", "SF Mono", monospace;
+  }
+
+  *{ margin:0; padding:0; box-sizing:border-box; }
+
+  body{
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse 900px 500px at 15% -5%, var(--pink-dim), transparent),
+      radial-gradient(ellipse 700px 400px at 100% 10%, #ff2d7811, transparent);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection{ background: var(--pink); color: #0a0a0a; }
+
+  a{ color: var(--pink); text-decoration: none; }
+
+  /* ---------- Scrollbar ---------- */
+  ::-webkit-scrollbar{ width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track{ background: var(--bg); }
+  ::-webkit-scrollbar-thumb{ background: var(--border); border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover{ background: var(--pink); }
+
+  /* ---------- Layout shell ---------- */
+  .shell{
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 48px 28px 96px;
+  }
+
+  /* ---------- Header ---------- */
+  .masthead{
+    display:flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    padding-bottom: 36px;
+    border-bottom: 1px solid var(--border-soft);
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+  }
+  .brand-mark{
+    display:flex;
+    align-items:center;
+    gap: 12px;
+  }
+  .brand-mark .dot{
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--pink);
+    box-shadow: 0 0 0 4px var(--pink-dim);
+  }
+  .brand-mark span{
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  h1.title{
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(32px, 5vw, 46px);
+    letter-spacing: -0.01em;
+    margin-top: 10px;
+    line-height: 1.08;
+  }
+  h1.title em{
+    font-style: italic;
+    color: var(--pink);
+    font-weight: 500;
+  }
+  .subtitle{
+    color: var(--text-dim);
+    font-size: 15px;
+    max-width: 480px;
+    margin-top: 10px;
+  }
+  .meta-box{
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-faint);
+    line-height: 1.7;
+    white-space: nowrap;
+  }
+  .meta-box b{ color: var(--text-dim); font-weight: 500; }
+
+  /* ---------- Upload zone ---------- */
+  .dropzone{
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    background: rgba(15, 15, 15, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 56px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .3s ease;
+    position: relative;
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color: var(--pink);
+    background: rgba(255, 45, 120, 0.05);
+    box-shadow: inset 0 0 30px var(--pink-dim), 0 8px 32px rgba(255, 45, 120, 0.1);
+  }
+  .dropzone input{ display:none; }
+  .dropzone .icon{
+    width: 52px; height: 52px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .dropzone .icon svg{ width: 22px; height: 22px; stroke: var(--pink); }
+  .dropzone .label{
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .dropzone .hint{
+    font-size: 13px;
+    color: var(--text-faint);
+  }
+  .dropzone .hint code{
+    font-family: var(--mono);
+    color: var(--text-dim);
+    background: var(--card-2);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .file-chip{
+    display:inline-flex;
+    align-items:center;
+    gap: 10px;
+    margin-top: 18px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+  .file-chip .x{ color: var(--text-faint); cursor:pointer; }
+  .file-chip .x:hover{ color: var(--red); }
+
+  /* ---------- Config Panel ---------- */
+  .config-panel {
+    background: rgba(22, 22, 22, 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 32px;
+    margin-bottom: 24px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  }
+  .config-panel .cp-title {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .config-panel .cp-title svg { stroke: var(--pink); width: 20px; height: 20px; }
+  .config-panel .cp-desc {
+    font-size: 13px;
+    color: var(--text-faint);
+    margin-bottom: 20px;
+  }
+  .cp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 600px) { .cp-grid { grid-template-columns: 1fr; } }
+  .cp-group label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+  .cp-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+  }
+  .cp-input:focus {
+    outline: none;
+    border-color: var(--pink);
+    box-shadow: 0 0 0 3px var(--pink-dim);
+  }
+
+  /* ---------- Sections ---------- */
+  .section{
+    margin-top: 56px;
+  }
+  .section-head{
+    display:flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .section-head .eyebrow{
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--pink);
+    margin-bottom: 6px;
+    display:block;
+  }
+  .section-head h2{
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 600;
+  }
+  .section-head .note{
+    font-size: 13px;
+    color: var(--text-faint);
+    max-width: 360px;
+    text-align: right;
+  }
+
+  /* ---------- Verdict card (signature element) ---------- */
+  .verdict{
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--card);
+    padding: 40px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 32px;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .3s;
+  }
+  .verdict::before{
+    content:'';
+    position:absolute; inset:0;
+    opacity: 0.5;
+    pointer-events:none;
+    background: radial-gradient(ellipse 500px 300px at 0% 0%, var(--vc-glow, transparent), transparent);
+  }
+  .verdict.safe{ border-color: #36d39944; --vc-glow: #36d39933; }
+  .verdict.warn{ border-color: #ffa53d44; --vc-glow: #ffa53d33; }
+  .verdict.danger{ border-color: #ff4d6a44; --vc-glow: #ff4d6a33; }
+
+  .verdict-ring{
+    width: 108px; height: 108px;
+    border-radius: 50%;
+    display:flex; align-items:center; justify-content:center;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    position: relative;
+    z-index: 1;
+  }
+  .verdict-ring .num{
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .verdict-ring .lbl{
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: var(--text-faint);
+    margin-top: 3px;
+    text-transform: uppercase;
+  }
+  .verdict.safe .verdict-ring .num{ color: var(--green); }
+  .verdict.warn .verdict-ring .num{ color: var(--orange); }
+  .verdict.danger .verdict-ring .num{ color: var(--red); }
+
+  .verdict-body{ position: relative; z-index: 1; }
+  .verdict-status{
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display:flex; align-items:center; gap: 8px;
+  }
+  .verdict.safe .verdict-status{ color: var(--green); }
+  .verdict.warn .verdict-status{ color: var(--orange); }
+  .verdict.danger .verdict-status{ color: var(--red); }
+  .verdict-status .pulse{
+    width: 7px; height:7px; border-radius:50%;
+    background: currentColor;
+    box-shadow: 0 0 0 3px currentColor;
+    opacity: 0.85;
+  }
+  .verdict-headline{
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .verdict-desc{
+    color: var(--text-dim);
+    font-size: 14px;
+    max-width: 560px;
+  }
+  .verdict-stats{
+    display:flex;
+    flex-direction: column;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    text-align: right;
+    position: relative; z-index: 1;
+    white-space: nowrap;
+  }
+  .verdict-stats .row{ display:flex; gap: 10px; justify-content: flex-end; align-items: baseline; }
+  .verdict-stats .row b{ font-size: 18px; font-family: var(--serif); font-weight: 700; color: var(--text); }
+  .verdict-stats .row.high b{ color: var(--red); }
+  .verdict-stats .row.med b{ color: var(--orange); }
+  .verdict-stats .row.low b{ color: var(--green); }
+
+  /* ---------- Cards / grid ---------- */
+  .grid-2{ display:grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-4{ display:grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  @media (max-width: 880px){
+    .grid-2{ grid-template-columns: 1fr; }
+    .grid-4{ grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .card{
+    background: rgba(22, 22, 22, 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+  }
+  .card h3{
+    font-family: var(--serif);
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 16px;
+  }
+  .stat-card{ padding: 22px; }
+  .stat-card .stat-label{
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 10px;
+  }
+  .stat-card .stat-value{
+    font-family: var(--serif);
+    font-size: 32px;
+    font-weight: 700;
+  }
+  .stat-card .stat-sub{
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  /* ---------- Map ---------- */
+  #map{
+    width: 100%;
+    height: 420px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .leaflet-popup-content-wrapper{
+    background: #161616;
+    color: #f4f2f0;
+    border-radius: 10px;
+    font-family: var(--sans);
+  }
+  .leaflet-popup-content{ font-size: 13px; line-height:1.6; margin: 12px 14px; }
+  .leaflet-popup-tip{ background: #161616; }
+  .leaflet-popup-content b{ font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; color: var(--text-dim); }
+  .popup-risk{
+    display:inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-top: 6px;
+  }
+  .map-legend{
+    display:flex; gap: 22px; margin-top: 14px; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 11.5px; color: var(--text-dim);
+  }
+  .map-legend span{ display:flex; align-items:center; gap: 7px; }
+  .map-legend .sw{ width: 9px; height: 9px; border-radius: 50%; display:inline-block; }
+
+  /* ---------- Location GROUP panel (per kota, deretan dot) ---------- */
+  .loc-group-grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .loc-group-card{
+    background: rgba(22, 22, 22, 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+  }
+  .loc-group-card .lgc-top{
+    display:flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 14px;
+    gap: 12px;
+  }
+  .loc-group-card .lgc-place{
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .loc-group-card .lgc-place .country{
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-faint);
+    display:block;
+    margin-top: 2px;
+  }
+  .loc-group-card .lgc-count{
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    white-space: nowrap;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .loc-group-card .lgc-count b{
+    font-family: var(--serif);
+    font-size: 22px;
+    color: var(--text);
+    display:block;
+    line-height: 1;
+  }
+  .lgc-dots{
+    display:flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+  .lgc-dots .dot{
+    width: 11px; height: 11px;
+    border-radius: 50%;
+    flex-shrink:0;
+  }
+  .lgc-dots .dot.HIGH{ background: var(--red); box-shadow: 0 0 0 2px var(--red-dim); }
+  .lgc-dots .dot.MEDIUM{ background: var(--orange); box-shadow: 0 0 0 2px var(--orange-dim); }
+  .lgc-dots .dot.LOW{ background: var(--green); box-shadow: 0 0 0 2px var(--green-dim); }
+  .loc-group-card .lgc-breakdown{
+    display:flex;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-faint);
+    padding-top: 12px;
+    border-top: 1px solid var(--border-soft);
+  }
+  .loc-group-card .lgc-breakdown b{ color: var(--text-dim); font-weight: 600; }
+  .loc-group-card.is-unresolved{
+    border-style: dashed;
+  }
+  .loc-group-card.is-unresolved .lgc-place{ color: var(--text-dim); }
+
+  /* ---------- Location panel (per sesi individual) ---------- */
+  .loc-grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .loc-card{
+    background: rgba(22, 22, 22, 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    position: relative;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+  }
+  .loc-card.HIGH{ border-left-color: var(--red); }
+  .loc-card.MEDIUM{ border-left-color: var(--orange); }
+  .loc-card.LOW{ border-left-color: var(--green); }
+  .loc-card .loc-top{
+    display:flex; justify-content: space-between; align-items:center;
+    margin-bottom: 8px;
+  }
+  .loc-card .loc-dot{
+    width: 8px; height: 8px; border-radius:50%; flex-shrink:0;
+  }
+  .loc-card.HIGH .loc-dot{ background: var(--red); box-shadow: 0 0 0 3px var(--red-dim); }
+  .loc-card.MEDIUM .loc-dot{ background: var(--orange); box-shadow: 0 0 0 3px var(--orange-dim); }
+  .loc-card.LOW .loc-dot{ background: var(--green); box-shadow: 0 0 0 3px var(--green-dim); }
+  .loc-card .loc-time{
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .loc-card .loc-place{
+    font-family: var(--serif);
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .loc-card .loc-place.unresolved{
+    font-size: 13px;
+    font-style: italic;
+    color: var(--text-faint);
+    font-weight: 400;
+  }
+  .loc-card .loc-meta{
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+  .loc-card .loc-score{
+    position:absolute;
+    top: 14px; right: 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-faint);
+  }
+
+  /* ---------- Table ---------- */
+  .table-wrap{
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  table{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 1080px;
+  }
+  thead th{
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-soft);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+  }
+  tbody td{
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border-soft);
+    color: var(--text-dim);
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:hover{ background: var(--card-2); }
+  td.mono, th.mono{ font-family: var(--mono); }
+  td.strong{ color: var(--text); font-weight: 500; }
+  .flag-badge{
+    display:inline-flex;
+    align-items:center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    margin: 2px 3px 2px 0;
+    white-space: nowrap;
+  }
+  .risk-pill{
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    padding: 4px 11px;
+    border-radius: 999px;
+    display:inline-block;
+  }
+  .risk-pill.HIGH{ background: var(--red-dim); color: var(--red); }
+  .risk-pill.MEDIUM{ background: var(--orange-dim); color: var(--orange); }
+  .risk-pill.LOW{ background: var(--green-dim); color: var(--green); }
+  .flag-badge.high{ background: var(--red-dim); color: var(--red); }
+  .flag-badge.med{ background: var(--orange-dim); color: var(--orange); }
+  .flag-badge.low{ background: var(--green-dim); color: var(--green); }
+  .ip-unresolved{ color: var(--text-faint); font-style: italic; font-size: 12px; }
+
+  /* ---------- Charts ---------- */
+  .chart-card canvas{ max-height: 260px; }
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 13px 24px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+    display:inline-flex;
+    align-items:center;
+    gap: 9px;
+    transition: all .15s;
+  }
+  .btn:hover{ border-color: var(--pink); color: var(--pink); }
+  .btn.primary{
+    background: var(--pink);
+    border-color: var(--pink);
+    color: #0a0a0a;
+  }
+  .btn.primary:hover{
+    background: #ff447f;
+    color: #0a0a0a;
+    box-shadow: 0 0 0 4px var(--pink-dim);
+  }
+  .btn svg{ width: 16px; height: 16px; }
+  .btn:disabled{ opacity: 0.4; cursor: not-allowed; }
+
+  .export-bar{
+    display:flex;
+    justify-content: space-between;
+    align-items:center;
+    margin-top: 56px;
+    padding: 28px 32px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--card);
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .export-bar .label{
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .export-bar .desc{
+    font-size: 13px;
+    color: var(--text-faint);
+    margin-top: 4px;
+  }
+
+  /* ---------- Methodology footer ---------- */
+  .methodology{
+    margin-top: 56px;
+    padding-top: 32px;
+    border-top: 1px solid var(--border-soft);
+  }
+  .param-table{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .param-table th{
+    text-align:left;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .param-table td{
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    color: var(--text-dim);
+  }
+  .param-table td.weight{ font-family: var(--mono); color: var(--pink); font-weight: 600; }
+  .footnote{
+    margin-top: 28px;
+    font-size: 12px;
+    color: var(--text-faint);
+    line-height: 1.7;
+  }
+  .footnote b{ color: var(--text-dim); }
+
+  /* ---------- Empty state ---------- */
+  .hidden{ display:none !important; }
+
+  .loader{
+    display:flex;
+    align-items:center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 16px;
+  }
+  .spinner{
+    width: 14px; height:14px;
+    border-radius:50%;
+    border: 2px solid var(--border);
+    border-top-color: var(--pink);
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  .progress-bar{
+    width: 100%;
+    height: 3px;
+    background: var(--border-soft);
+    border-radius: 999px;
+    overflow:hidden;
+    margin-top: 10px;
+  }
+  .progress-bar .fill{
+    height:100%;
+    background: var(--pink);
+    width: 0%;
+    transition: width .25s;
+  }
+
+  @media (max-width: 700px){
+    .verdict{ grid-template-columns: 1fr; text-align:center; }
+    .verdict-stats{ align-items:center; text-align:center; }
+    .verdict-stats .row{ justify-content:center; }
+    .meta-box{ text-align:left; }
+    .section-head .note{ text-align:left; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ============ HEADER ============ -->
+  <header class="masthead">
+    <div>
+      <div class="brand-mark"><span class="dot"></span><span>InstaForensic · NIST SP 800-86</span></div>
+      <h1 class="title">Bukti digital,<br><em>diuji</em> bukan diasumsikan.</h1>
+      <p class="subtitle">Unggah riwayat login Instagram milikmu. Sistem memeriksa setiap sesi terhadap 8 parameter risiko dan menyusun kesimpulan forensik secara otomatis — semuanya berjalan di browser, tidak ada data yang dikirim ke server manapun.</p>
+    </div>
+    <div class="meta-box">
+      <div><b>Tahap NIST:</b> Collection → Examination</div>
+      <div><b>Tahap NIST:</b> Analysis → Reporting</div>
+      <div><b>Diproses:</b> 100% lokal di browser</div>
+    </div>
+  </header>
+
+  <!-- ============ UPLOAD ============ -->
+  <section id="upload-section">
+    <!-- Config Panel -->
+    <div class="config-panel">
+      <div class="cp-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        Konfigurasi Baseline Forensik
+      </div>
+      <div class="cp-desc">Sesuaikan dengan data subjek penelitian (pemilik akun) untuk mendeteksi anomali secara faktual.</div>
+      <div class="cp-grid">
+        <div class="cp-group">
+          <label>Kota Asal (Home Base) — Pisahkan dengan koma</label>
+          <input type="text" id="configHomeBase" class="cp-input" value="" placeholder="Contoh: jakarta, bandung, surabaya">
+        </div>
+        <div class="cp-group">
+          <label>ISP / Provider Terpercaya — Pisahkan dengan koma</label>
+          <input type="text" id="configTrustedIsp" class="cp-input" value="" placeholder="Contoh: telkomsel, indihome, biznet">
+        </div>
+      </div>
+    </div>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept="application/json,.json">
+      <div class="icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      </div>
+      <div class="label">Tarik file ke sini, atau klik untuk pilih</div>
+      <div class="hint">Format yang diterima: <code>login_activity.json</code> dari Instagram "Unduh Informasi Anda"</div>
+      <div id="fileChipWrap"></div>
+      <div class="loader hidden" id="loader">
+        <span class="spinner"></span>
+        <span id="loaderText">Menganalisis sesi login…</span>
+      </div>
+      <div class="progress-bar hidden" id="progressWrap"><div class="fill" id="progressFill"></div></div>
+      
+      <!-- CMD Tracer Terminal -->
+      <div id="cmdTracer" class="hidden" style="margin-top:20px; background:#0a0a0a; border:1px solid var(--border); border-radius:8px; padding:16px; font-family:var(--mono); font-size:12px; color:#36d399; height:180px; overflow-y:auto; text-align:left; line-height:1.6; box-shadow:inset 0 0 20px rgba(0,0,0,0.8);">
+        <div id="cmdOutput" style="white-space:pre-wrap;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTS (hidden until data loaded) ============ -->
+  <div id="results" class="hidden">
+
+    <!-- VERDICT -->
+    <section class="section">
+      <div class="verdict" id="verdictCard">
+        <div class="verdict-ring">
+          <div class="num" id="verdictScore">0</div>
+          <div class="lbl">risk score</div>
+        </div>
+        <div class="verdict-body">
+          <div class="verdict-status" id="verdictStatus"><span class="pulse"></span><span>Menganalisis</span></div>
+          <div class="verdict-headline" id="verdictHeadline">—</div>
+          <div class="verdict-desc" id="verdictDesc">—</div>
+        </div>
+        <div class="verdict-stats">
+          <div class="row high"><b id="countHigh">0</b><span>sesi risiko tinggi</span></div>
+          <div class="row med"><b id="countMed">0</b><span>sesi risiko sedang</span></div>
+          <div class="row low"><b id="countLow">0</b><span>sesi risiko rendah</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAT STRIP -->
+    <section class="section">
+      <div class="grid-4" id="statStrip"></div>
+    </section>
+
+    <!-- MAP -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Examination</span>
+          <h2>Peta Geolokasi Login</h2>
+        </div>
+        <div class="note">Lokasi diestimasi dari IP publik via ipapi.co / ipwho.is. Lihat catatan keterbatasan IPv6 di bagian metodologi.<br>
+          <label style="display:inline-flex; align-items:center; gap:8px; margin-top:10px; cursor:pointer; color:var(--text); font-family:var(--sans); font-size:13px; font-weight:500; background:var(--card-2); padding:6px 12px; border-radius:999px; border:1px solid var(--border);">
+            <input type="checkbox" id="toggleRoute" checked style="accent-color:var(--pink);"> Tampilkan Visual Route (Rute Login)
+          </label>
+        </div>
+      </div>
+      <div id="map"></div>
+      <div class="map-legend">
+        <span><span class="sw" style="background:#ff4d6a"></span>Risiko tinggi</span>
+        <span><span class="sw" style="background:#ffa53d"></span>Risiko sedang</span>
+        <span><span class="sw" style="background:#36d399"></span>Risiko rendah</span>
+        <span><span class="sw" style="background:#5e5b58"></span>Lokasi tidak teresolusi</span>
+      </div>
+    </section>
+
+    <!-- LOCATION GROUP PANEL (dikelompokkan per kota, dot per sesi) -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Examination</span>
+          <h2>Login per Lokasi</h2>
+        </div>
+        <div class="note">Dikelompokkan per kota. Setiap titik mewakili satu sesi login, warnanya sesuai level risiko sesi tersebut.</div>
+      </div>
+      <div class="loc-group-grid" id="locationGroupPanel"></div>
+    </section>
+
+    <!-- LOCATION PANEL (semua sesi, termasuk yang tanpa koordinat) -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Examination</span>
+          <h2>Status Risiko per Sesi</h2>
+        </div>
+        <div class="note">Mencakup seluruh sesi login, termasuk IPv6 yang tidak muncul di peta karena tidak memiliki koordinat.</div>
+      </div>
+      <div class="loc-grid" id="locationPanel"></div>
+    </section>
+
+    <!-- TABLE -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Analysis</span>
+          <h2>Tabel Bukti Digital</h2>
+        </div>
+        <div class="note">Diurutkan dari sesi paling baru. Setiap baris adalah satu artefak login dengan hash SHA-256 untuk chain of custody.</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu Login</th>
+              <th>IP Address</th>
+              <th>ISP</th>
+              <th>Lokasi</th>
+              <th>Perangkat</th>
+              <th>Indikator</th>
+              <th>Risk Score</th>
+              <th class="mono">SHA-256 (8 char)</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CHARTS -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Analysis</span>
+          <h2>Visualisasi Pola</h2>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:20px;">
+        <div class="card chart-card"><h3>Distribusi ISP</h3><canvas id="chartIsp"></canvas></div>
+        <div class="card chart-card"><h3>Distribusi Perangkat</h3><canvas id="chartDevice"></canvas></div>
+      </div>
+      <div class="grid-2">
+        <div class="card chart-card"><h3>Distribusi Jam Login</h3><canvas id="chartHour"></canvas></div>
+        <div class="card chart-card"><h3>Distribusi Tingkat Risiko</h3><canvas id="chartRisk"></canvas></div>
+      </div>
+    </section>
+
+    <!-- EXPORT -->
+    <section class="section">
+      <div class="export-bar">
+        <div>
+          <div class="label">Unduh Laporan Forensik</div>
+          <div class="desc">File Excel berisi 3 sheet: Ringkasan, Detail Log, dan Kesimpulan Forensik beserta metodologi.</div>
+        </div>
+        <button class="btn primary" id="btnExportExcel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          Download Excel (.xlsx)
+        </button>
+      </div>
+    </section>
+
+    <!-- METHODOLOGY -->
+    <section class="methodology">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Reporting</span>
+          <h2>Metodologi Risk Scoring</h2>
+        </div>
+        <div class="note">8 parameter dengan dasar referensi ilmiah. Threshold: HIGH ≥75, MEDIUM 40–74, LOW &lt;40.</div>
+      </div>
+      <div class="table-wrap">
+        <table class="param-table">
+          <thead><tr><th>Parameter</th><th>Bobot</th><th>Referensi</th></tr></thead>
+          <tbody>
+            <tr><td>Impossible Travel (&gt;200km dengan kecepatan &gt;800km/jam)</td><td class="weight">+60</td><td>Kent et al. (2006), NIST SP 800-86 §5.3</td></tr>
+            <tr><td>Perangkat baru (tidak ada di baseline)</td><td class="weight">+40</td><td>OWASP Session Management Cheat Sheet</td></tr>
+            <tr><td>Proxy / VPN terdeteksi</td><td class="weight">+50</td><td>NIST SP 800-207 Zero Trust §4.2</td></tr>
+            <tr><td>Login pada jam 01:00–04:59</td><td class="weight">+25</td><td>Verizon DBIR 2024</td></tr>
+            <tr><td>Login &lt;5 menit dari sesi sebelumnya</td><td class="weight">+20</td><td>OWASP Credential Stuffing</td></tr>
+            <tr><td>Lokasi di luar Home Base</td><td class="weight">+35</td><td>Ping Identity (2024)</td></tr>
+            <tr><td>ISP tidak terpercaya</td><td class="weight">+25</td><td>IPinfo Threat Intelligence</td></tr>
+            <tr><td>IP baru (tidak ada di baseline)</td><td class="weight">+15</td><td>Kent et al. (2006)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="footnote">
+        <b>Baseline:</b> Menggunakan input konfigurasi dinamis yang Anda tetapkan di atas.<br><br>
+        <b>Keterbatasan penelitian:</b> Geolokasi IPv6 publik tidak dapat diresolusi secara akurat melalui API gratis (ipapi.co / ipwho.is). Sesi dengan IPv6 tetap dianalisis untuk seluruh parameter non-geolokasi (device, waktu, kecepatan login, IP baru), namun kolom lokasi dan ISP ditandai sebagai tidak teresolusi. Keterbatasan ini didokumentasikan sebagai batasan teknis, bukan kegagalan sistem.
+      </div>
+    </section>
+
+  </div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
