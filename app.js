@@ -169,6 +169,40 @@ async function sha256Hex(text) {
 }
 
 const geoCache = new Map();
+const GEO_STORAGE_KEY = "instaforensic_geo_v1";
+const GEO_STORAGE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function readPersistentGeoCache(ip) {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(GEO_STORAGE_KEY);
+    if (!raw) return null;
+    const store = JSON.parse(raw);
+    const entry = store && store[ip];
+    if (!entry || !entry.data || !entry.data.resolved) return null;
+    if (Date.now() - Number(entry.ts || 0) > GEO_STORAGE_TTL_MS) return null;
+    return entry.data;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistentGeoCache(ip, data) {
+  try {
+    if (typeof localStorage === "undefined" || !data || !data.resolved) return;
+    const raw = localStorage.getItem(GEO_STORAGE_KEY);
+    const store = raw ? JSON.parse(raw) : {};
+    store[ip] = { ts: Date.now(), data };
+    const keys = Object.keys(store);
+    if (keys.length > 200) {
+      keys.sort((a, b) => (store[a]?.ts || 0) - (store[b]?.ts || 0));
+      for (let i = 0; i < keys.length - 200; i++) delete store[keys[i]];
+    }
+    localStorage.setItem(GEO_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // abaikan bila penyimpanan lokal penuh atau dibatasi mode privat
+  }
+}
 
 async function fetchJsonWithTimeout(url, timeoutMs = 6500) {
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -199,30 +233,13 @@ async function geolocateIp(ip, isIpv6) {
     return { ...geoCache.get(ip), fromCache: true };
   }
 
-  // Provider 1 (utama): ipwho.is — HTTPS tanpa API key, membawa atribut security (proxy/vpn/tor) & ASN lengkap
-  try {
-    const { ok, data } = await fetchJsonWithTimeout(`https://ipwho.is/${encodeURIComponent(ip)}`);
-    if (ok && data && data.success !== false && data.latitude && data.longitude) {
-      const secFlag = !!(data.security?.proxy || data.security?.vpn || data.security?.tor);
-      const out = {
-        resolved: true,
-        lat: data.latitude, lon: data.longitude,
-        city: data.city || "Tidak diketahui",
-        country: data.country || "",
-        isp: normalizeIsp(data.connection?.org || data.connection?.isp),
-        ...detectProxy(`${data.connection?.org || ""} ${data.connection?.isp || ""} ${data.connection?.domain || ""} AS${data.connection?.asn || ""}`, secFlag),
-        provider: "ipwho.is",
-        tzOffsetHours: Number.isFinite(data.timezone?.offset) ? Math.round(data.timezone.offset / 3600) : Math.round(data.longitude / 15),
-        note: null,
-      };
-      geoCache.set(ip, out);
-      return { ...out, fromCache: false };
-    }
-  } catch (err) {
-    console.warn(`[GEO] ${ip} ipwho.is gagal:`, err.message);
+  const cachedStored = readPersistentGeoCache(ip);
+  if (cachedStored) {
+    geoCache.set(ip, cachedStored);
+    return { ...cachedStored, fromCache: true };
   }
 
-  // Provider 2 (fallback 1): ipinfo.io — HTTPS CORS (*), akurasi kota BGP tinggi + org ASN
+  // Provider 1 (utama): ipinfo.io — HTTPS CORS (*), kuota longgar, akurasi kota BGP tinggi + org ASN
   try {
     const { ok, data } = await fetchJsonWithTimeout(`https://ipinfo.io/${encodeURIComponent(ip)}/json`);
     const parts = typeof data?.loc === "string" ? data.loc.split(",") : [];
@@ -241,10 +258,35 @@ async function geolocateIp(ip, isIpv6) {
         note: null,
       };
       geoCache.set(ip, out);
+      writePersistentGeoCache(ip, out);
       return { ...out, fromCache: false };
     }
   } catch (err) {
     console.warn(`[GEO] ${ip} ipinfo.io gagal:`, err.message);
+  }
+
+  // Provider 2 (fallback 1): ipwho.is — HTTPS tanpa API key, membawa atribut security (proxy/vpn/tor) & ASN lengkap
+  try {
+    const { ok, data } = await fetchJsonWithTimeout(`https://ipwho.is/${encodeURIComponent(ip)}`);
+    if (ok && data && data.success !== false && data.latitude && data.longitude) {
+      const secFlag = !!(data.security?.proxy || data.security?.vpn || data.security?.tor);
+      const out = {
+        resolved: true,
+        lat: data.latitude, lon: data.longitude,
+        city: data.city || "Tidak diketahui",
+        country: data.country || "",
+        isp: normalizeIsp(data.connection?.org || data.connection?.isp),
+        ...detectProxy(`${data.connection?.org || ""} ${data.connection?.isp || ""} ${data.connection?.domain || ""} AS${data.connection?.asn || ""}`, secFlag),
+        provider: "ipwho.is",
+        tzOffsetHours: Number.isFinite(data.timezone?.offset) ? Math.round(data.timezone.offset / 3600) : Math.round(data.longitude / 15),
+        note: null,
+      };
+      geoCache.set(ip, out);
+      writePersistentGeoCache(ip, out);
+      return { ...out, fromCache: false };
+    }
+  } catch (err) {
+    console.warn(`[GEO] ${ip} ipwho.is gagal:`, err.message);
   }
 
   // Provider 3 (fallback 2): ipapi.co — HTTPS tanpa API key + pencocokan ASN/Organisasi
@@ -263,6 +305,7 @@ async function geolocateIp(ip, isIpv6) {
         note: null,
       };
       geoCache.set(ip, out);
+      writePersistentGeoCache(ip, out);
       return { ...out, fromCache: false };
     }
   } catch (err) {
@@ -288,6 +331,7 @@ async function geolocateIp(ip, isIpv6) {
         note: null,
       };
       geoCache.set(ip, out);
+      writePersistentGeoCache(ip, out);
       return { ...out, fromCache: false };
     }
   } catch (err) {
@@ -1372,7 +1416,7 @@ function buildExcelWorkbook() {
 
   addMergedRow("KETERBATASAN PENELITIAN");
   [
-    "Geolokasi IPv4 publik diselesaikan melalui failover API gratis (ipwho.is, ipinfo.io, ipapi.co, dan get.geojs.io), bukan posisi GPS perangkat.",
+    "Geolokasi IPv4 publik diselesaikan melalui failover API gratis (ipinfo.io, ipwho.is, ipapi.co, dan get.geojs.io), bukan posisi GPS perangkat.",
     "Alamat IPv6 tidak dapat dipetakan ke kota oleh layanan publik gratis, namun tetap dinilai pada parameter non-geolokasi.",
     "Kolom lokasi dan ISP untuk sesi IPv6 ditandai 'Tidak teresolusi' sebagai batasan teknis penelitian.",
   ].forEach(item => wrapLines(item, 92).forEach(line => addMergedRow(line)));

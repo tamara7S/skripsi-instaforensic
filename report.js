@@ -88,7 +88,7 @@ function buildReportHtml() {
   <p>Klasifikasi: HIGH apabila skor ≥ 75, MEDIUM apabila 40–74, LOW apabila &lt; 40. Skor dibatasi maksimum 100.</p>
 
   <h2>6. Keterbatasan</h2>
-  <p>Lokasi merupakan estimasi berdasarkan alokasi IPv4 publik melalui layanan failover ipwho.is, ipinfo.io, ipapi.co, dan get.geojs.io, bukan posisi GPS perangkat (pada jaringan seluler CGNAT, lokasi kota dapat merujuk ke simpul routing nasional penyedia jaringan). Alamat IPv6 tidak diresolusi lokasinya, namun tetap dinilai pada parameter yang tidak bergantung pada geolokasi. Deteksi proxy/VPN dilakukan dengan mencocokkan nama organisasi dan ASN terhadap daftar penyedia hosting, cloud, dan VPN. Penilaian jam tidak wajar (01.00–04.59) menyesuaikan zona waktu lokal pada sesi/berkas secara dinamis. Hasil analisis bersifat indikatif dan perlu dikonfirmasi kepada pemilik akun.</p>
+  <p>Lokasi merupakan estimasi berdasarkan alokasi IPv4 publik melalui layanan failover ipinfo.io, ipwho.is, ipapi.co, dan get.geojs.io, bukan posisi GPS perangkat (pada jaringan seluler CGNAT, lokasi kota dapat merujuk ke simpul routing nasional penyedia jaringan). Alamat IPv6 tidak diresolusi lokasinya, namun tetap dinilai pada parameter yang tidak bergantung pada geolokasi. Deteksi proxy/VPN dilakukan dengan mencocokkan nama organisasi dan ASN terhadap daftar penyedia hosting, cloud, dan VPN. Penilaian jam tidak wajar (01.00–04.59) menyesuaikan zona waktu lokal pada sesi/berkas secara dinamis. Hasil analisis bersifat indikatif dan perlu dikonfirmasi kepada pemilik akun.</p>
 </body></html>`;
 }
 
