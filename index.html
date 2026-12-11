@@ -18,49 +18,10 @@
   <!-- ============ HEADER ============ -->
   <header class="masthead">
     <div>
-      <h1 class="title">Analisis Aktivitas Login Instagram</h1>
-      <p class="subtitle">Cek indikasi login tidak sah dari file <code>login_activity.json</code>. Diproses langsung di perangkat Anda (<i>client-side</i>).</p>
-    </div>
-    <div class="meta-pills">
-      <span class="meta-pill">Client-Side (Privat)</span>
-      <span class="meta-pill">Segel SHA-256</span>
-      <span class="meta-pill">Haversine &amp; 8 Skor Risiko</span>
+      <h1 class="title">Periksa Aktivitas Login Instagram Anda</h1>
+      <p class="subtitle">Unggah file <code>login_activity.json</code> dari Instagram untuk melihat lokasi, perangkat, dan login yang mencurigakan. Semua dibaca langsung di perangkat Anda tanpa dikirim ke pihak lain.</p>
     </div>
   </header>
-
-  <!-- ============ INDIKATOR 4 TAHAP NIST SP 800-86 ============ -->
-  <section aria-label="Alur Tahapan NIST">
-    <div class="nist-stepper" id="nistStepper">
-      <button type="button" class="nist-step" id="stepCollection" data-nist="0">
-        <span class="ns-num">01 · Collection</span>
-        <span class="ns-name">Baca File &amp; Segel Hash</span>
-        <span class="ns-desc">Muat JSON &amp; hitung SHA-256.</span>
-      </button>
-      <button type="button" class="nist-step" id="stepExamination" data-nist="1">
-        <span class="ns-num">02 · Examination</span>
-        <span class="ns-name">Urai Data &amp; Lokasi</span>
-        <span class="ns-desc">Ambil IP, perangkat, waktu &amp; kota.</span>
-      </button>
-      <button type="button" class="nist-step" id="stepAnalysis" data-nist="2">
-        <span class="ns-num">03 · Analysis</span>
-        <span class="ns-name">Penilaian Risiko</span>
-        <span class="ns-desc">Hitung Haversine &amp; 8 indikator.</span>
-      </button>
-      <button type="button" class="nist-step" id="stepReporting" data-nist="3">
-        <span class="ns-num">04 · Reporting</span>
-        <span class="ns-name">Hasil &amp; Laporan</span>
-        <span class="ns-desc">Peta rute, grafik, Excel &amp; PDF.</span>
-      </button>
-    </div>
-    <div class="nist-detail hidden" id="nistDetail">
-      <div class="nd-badge" id="ndBadge">Tahap NIST</div>
-      <div class="nd-body">
-        <strong id="ndTitle">—</strong>
-        <p id="ndText">—</p>
-      </div>
-      <code class="nd-fn" id="ndFn">—</code>
-    </div>
-  </section>
 
   <!-- ============ UNGGAH BERKAS ============ -->
   <section id="upload-section">
@@ -70,7 +31,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
       </div>
       <div class="label">Pilih atau seret file <code>login_activity.json</code> ke sini</div>
-      <div class="hint">Hanya mendukung file <code>.json</code> resmi dari Instagram &rarr; Pusat Akun &rarr; Unduh Informasi Anda (&gt; 20 sesi). Wilayah asal, zona waktu, dan ISP utama dikenali otomatis (<i>Auto-Baseline Global</i>).</div>
+      <div class="hint">Gunakan file <code>.json</code> resmi dari menu Unduh Informasi Anda di Instagram (berisi lebih dari 20 riwayat login).</div>
       <div id="fileChipWrap"></div>
       <div class="loader hidden" id="loader">
         <span class="spinner"></span>
@@ -83,6 +44,71 @@
           <button type="button" class="tracer-copy" id="btnCopyLog">Salin Log</button>
         </div>
         <div id="cmdOutput" style="white-space:pre-wrap;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PANDUAN SINGKAT PENGGUNA AWAM ============ -->
+  <section class="landing-guide" id="landingGuide">
+    <div class="guide-block">
+      <div class="guide-head">
+        <div>
+          <span class="eyebrow">Langkah Persiapan</span>
+          <h2>Cara Mengambil File dari Instagram</h2>
+        </div>
+        <span class="guide-hint">Klik salah satu langkah untuk melihat caranya</span>
+      </div>
+      <div class="guide-grid" id="prepButtons">
+        <button type="button" class="guide-btn" data-prep="0" aria-expanded="false">
+          <div class="gb-top"><span class="gc-num">01</span><span class="gc-cue">Lihat cara ▾</span></div>
+          <h3>Buka Pengaturan Akun</h3>
+        </button>
+        <button type="button" class="guide-btn" data-prep="1" aria-expanded="false">
+          <div class="gb-top"><span class="gc-num">02</span><span class="gc-cue">Lihat cara ▾</span></div>
+          <h3>Unduh Aktivitas Login</h3>
+        </button>
+        <button type="button" class="guide-btn" data-prep="2" aria-expanded="false">
+          <div class="gb-top"><span class="gc-num">03</span><span class="gc-cue">Lihat cara ▾</span></div>
+          <h3>Buka File &amp; Unggah di Atas</h3>
+        </button>
+      </div>
+      <div class="guide-drawer hidden" id="prepDetail">
+        <span class="gd-badge" id="prepBadge">01</span>
+        <div class="gd-body">
+          <strong id="prepTitle">—</strong>
+          <p id="prepText">—</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="guide-block">
+      <div class="guide-head">
+        <div>
+          <span class="eyebrow">Perlindungan Akun</span>
+          <h2>Apa Saja yang Diperiksa?</h2>
+        </div>
+        <span class="guide-hint">Klik salah satu topik untuk membaca penjelasannya</span>
+      </div>
+      <div class="guide-grid" id="checkButtons">
+        <button type="button" class="guide-btn" data-check="0" aria-expanded="false">
+          <div class="gb-top"><span class="gc-tag">Lokasi &amp; Rute</span><span class="gc-cue">Lihat detail ▾</span></div>
+          <h3>Perpindahan Tidak Wajar</h3>
+        </button>
+        <button type="button" class="guide-btn" data-check="1" aria-expanded="false">
+          <div class="gb-top"><span class="gc-tag">Perangkat &amp; Jaringan</span><span class="gc-cue">Lihat detail ▾</span></div>
+          <h3>HP Asing, VPN, &amp; Jam Malam</h3>
+        </button>
+        <button type="button" class="guide-btn" data-check="2" aria-expanded="false">
+          <div class="gb-top"><span class="gc-tag">Privasi &amp; Laporan</span><span class="gc-cue">Lihat detail ▾</span></div>
+          <h3>Aman di Perangkat &amp; File PDF</h3>
+        </button>
+      </div>
+      <div class="guide-drawer hidden" id="checkDetail">
+        <span class="gd-badge" id="checkBadge">Info</span>
+        <div class="gd-body">
+          <strong id="checkTitle">—</strong>
+          <p id="checkText">—</p>
+        </div>
       </div>
     </div>
   </section>
@@ -120,8 +146,8 @@
 
     <section class="section">
       <div class="section-head">
-        <div><span class="eyebrow">Examination</span><h2>Peta Lokasi &amp; Rute Login</h2></div>
-        <div class="note">Perkiraan lokasi dari IPv4 publik. Nyalakan rute untuk melihat urutan login.<br>
+        <div><span class="eyebrow">Peta Lokasi</span><h2>Peta Lokasi &amp; Rute Login</h2></div>
+        <div class="note">Perkiraan kota berdasarkan alamat IP internet. Nyalakan rute untuk melihat urutan perpindahan login.<br>
           <label class="switch-wrap">
             <span class="switch">
               <input type="checkbox" id="toggleRoute" checked>
@@ -142,15 +168,15 @@
 
     <section class="section">
       <div class="section-head">
-        <div><span class="eyebrow">Examination</span><h2>Login per Kota</h2></div>
-        <div class="note">Klik kota untuk melihat titiknya di peta. Tiap titik mewakili satu sesi login.</div>
+        <div><span class="eyebrow">Sebaran Lokasi</span><h2>Login per Kota</h2></div>
+        <div class="note">Klik kota untuk memfokuskan peta dan menyaring tabel. Tiap titik mewakili satu sesi login.</div>
       </div>
       <div class="loc-group-grid" id="locationGroupPanel"></div>
     </section>
 
     <section class="section">
       <div class="section-head">
-        <div><span class="eyebrow">Examination</span><h2>Status Risiko per Sesi</h2></div>
+        <div><span class="eyebrow">Rincian Sesi</span><h2>Status Risiko per Sesi</h2></div>
         <div class="note">Klik kartu sesi untuk melihat detail lengkapnya.</div>
       </div>
       <div class="loc-grid" id="locationPanel"></div>
@@ -158,7 +184,7 @@
 
     <section class="section">
       <div class="section-head">
-        <div><span class="eyebrow">Analysis</span><h2>Tabel Bukti Digital</h2></div>
+        <div><span class="eyebrow">Daftar Bukti</span><h2>Tabel Bukti Digital</h2></div>
         <div class="note">Klik baris mana saja untuk melihat detail sesi dan segel SHA-256.</div>
       </div>
       <div class="table-toolbar">
@@ -169,7 +195,7 @@
           <button type="button" class="filter-pill" data-filter="LOW">Low</button>
           <button type="button" class="filter-pill" data-filter="IPV6">IPv6</button>
         </div>
-        <input type="text" id="tableSearch" class="search-input" placeholder="Cari IP, kota, ISP, atau perangkat…">
+        <input type="text" id="tableSearch" class="search-input" placeholder="Cari kota, jaringan internet, IP, atau perangkat…">
       </div>
       <div class="table-wrap">
         <table>
@@ -186,7 +212,7 @@
 
     <section class="section">
       <div class="section-head">
-        <div><span class="eyebrow">Analysis</span><h2>Grafik Pola Akses</h2></div>
+        <div><span class="eyebrow">Pola Login</span><h2>Grafik Pola Akses</h2></div>
       </div>
       <div class="grid-2" style="margin-bottom:16px;">
         <div class="card chart-card"><h3>Distribusi ISP</h3><canvas id="chartIsp"></canvas></div>
@@ -202,41 +228,18 @@
       <div class="export-bar">
         <div>
           <div class="label">Simpan Laporan</div>
-          <div class="desc">Unduh file Excel (3 lembar) atau cetak langsung dalam format PDF.</div>
+          <div class="desc">Satu file PDF berisi ringkasan, kesimpulan, tabel sesi, dan kode SHA-256. Ukuran A4 mendatar (landscape).</div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn" id="btnExportPdf" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
-            Cetak / Simpan PDF
-          </button>
-          <button class="btn primary" id="btnExportExcel" type="button">
+          <button class="btn primary" id="btnExportPdf" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M12 16l-4-4M12 16l4-4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-            Unduh Excel (.xlsx)
+            Unduh Laporan PDF
           </button>
         </div>
       </div>
     </section>
 
   </div>
-
-  <!-- ============ RINGKASAN ATURAN PENILAIAN ============ -->
-  <section class="methodology" id="metodologi">
-    <div class="section-head">
-      <div><span class="eyebrow">Transparansi Penilaian</span><h2>8 Parameter Penentu Skor Risiko</h2></div>
-      <div class="note">Berlaku otomatis untuk seluruh wilayah (HIGH &ge; 75, MEDIUM 40&ndash;74, LOW &lt;&nbsp;40).</div>
-    </div>
-
-    <div class="table-wrap">
-      <table class="param-table">
-        <thead><tr><th>Parameter</th><th>Kriteria</th><th>Bobot</th></tr></thead>
-        <tbody id="methodBody"></tbody>
-      </table>
-    </div>
-
-    <div class="footnote">
-      <b>Batasan IPv6:</b> Alamat IPv6 belum bisa dipetakan ke kota oleh layanan publik, sehingga tidak tampil di peta namun tetap dinilai lewat perangkat, waktu login, dan jeda antar-sesi.
-    </div>
-  </section>
 
 </div>
 
@@ -247,8 +250,8 @@
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-head">
       <div>
-        <span class="eyebrow" style="font-family:var(--mono);font-size:11px;color:var(--pink);text-transform:uppercase;">Detail Bukti Sesi</span>
-        <h3 id="modalTitle">Rincian Artefak</h3>
+        <span class="eyebrow" style="font-family:var(--mono);font-size:11px;color:var(--pink);text-transform:uppercase;">Rincian Sesi Login</span>
+        <h3 id="modalTitle">Detail Aktivitas</h3>
       </div>
       <button type="button" class="modal-close" id="modalClose" aria-label="Tutup">✕</button>
     </div>
@@ -258,7 +261,8 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="app.js"></script>
 <script src="report.js"></script>
 </body>

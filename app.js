@@ -41,17 +41,6 @@ function cmdLog(msg, type="info") {
   out.parentElement.scrollTop = out.parentElement.scrollHeight;
 }
 
-function setNistStage(stageIndex) {
-  const ids = ["stepCollection", "stepExamination", "stepAnalysis", "stepReporting"];
-  ids.forEach((id, idx) => {
-    const el = $(id);
-    if (!el) return;
-    el.classList.remove("active", "done");
-    if (stageIndex > idx) el.classList.add("done");
-    else if (stageIndex === idx) el.classList.add("active");
-  });
-}
-
 /* ---------------------- STATE ---------------------- */
 
 let state = {
@@ -652,14 +641,12 @@ async function runPipeline(jsonObj, runId = state.runSeq) {
   cmdLog("[Info] Mengaktifkan Auto-Baseline Global (negara dominan, koordinat median, zona waktu, & ISP berulang otomatis dari isi berkas).", "info");
 
   // 1. Collection
-  setNistStage(0);
   const entries = parseLoginActivityJson(jsonObj);
   if (runId !== state.runSeq) return;
   state.rawEntries = entries;
   cmdLog(`[Examination] ${entries.length} entri login berhasil diekstrak.`, "info");
 
   // 2. Examination — enrich tiap entri (device, hash, geo)
-  setNistStage(1);
   const sessions = [];
   for (let i = 0; i < entries.length; i++) {
     if (runId !== state.runSeq) return;
@@ -696,13 +683,15 @@ async function runPipeline(jsonObj, runId = state.runSeq) {
 
   // 3. Analysis — scoring
   if (runId !== state.runSeq) return;
-  setNistStage(2);
   cmdLog("[Analysis] Menilai seluruh sesi terhadap 8 parameter risiko.", "info");
   loaderText.textContent = "Menghitung skor risiko…";
   progressFill.style.width = "95%";
   scoreSessions(sessions);
   if (state.autoBaseline) {
-    cmdLog(`[Analysis] Auto-Baseline Global: ${state.autoBaseline.anchorCountry || "Global"} (${state.autoBaseline.anchorLat.toFixed(2)}, ${state.autoBaseline.anchorLon.toFixed(2)})`, "info");
+    const abCoords = Number.isFinite(state.autoBaseline.anchorLat)
+      ? ` (${state.autoBaseline.anchorLat.toFixed(2)}, ${state.autoBaseline.anchorLon.toFixed(2)})`
+      : "";
+    cmdLog(`[Analysis] Auto-Baseline Global: ${state.autoBaseline.anchorCountry || "Global"}${abCoords}`, "info");
   }
 
   // urutkan tampilan: terbaru dulu & bersihkan filter sisa berkas lama
@@ -716,11 +705,9 @@ async function runPipeline(jsonObj, runId = state.runSeq) {
   progressWrap.classList.add("hidden");
 
   // 4. Reporting — render
-  setNistStage(3);
   const nHigh = sessions.filter(s => s.level === "HIGH").length;
   cmdLog(`[Reporting] Selesai. ${sessions.length} sesi dinilai, ${nHigh} sesi berisiko tinggi.`, nHigh ? "warn" : "info");
   renderAll();
-  setNistStage(4);
   $("results").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -737,6 +724,7 @@ function fmtDateTime(date) {
 
 function renderAll() {
   $("results").classList.remove("hidden");
+  $("landingGuide")?.classList.add("hidden");
   renderVerdict();
   renderAutoBaselineBar();
   renderStatStrip();
@@ -757,7 +745,7 @@ function renderAll() {
       chartsSection.innerHTML = `
         <div class="section-head"><div><span class="eyebrow">Analysis</span><h2>Visualisasi Pola</h2></div></div>
         <div class="card" style="text-align:center; color:var(--text-faint); padding:40px;">
-          Grafik tidak dapat dimuat karena pustaka Chart.js gagal diunduh. Tabel bukti, peta, dan ekspor Excel tetap dapat digunakan. Muat ulang halaman untuk mencoba kembali.
+          Grafik tidak dapat dimuat karena pustaka Chart.js gagal diunduh. Tabel bukti, peta, dan unduhan PDF tetap dapat digunakan. Muat ulang halaman untuk mencoba kembali.
         </div>
       `;
     }
@@ -816,7 +804,7 @@ function renderVerdict() {
     cls = "safe";
     statusText = "Aman";
     headline = "Tidak ditemukan indikasi akses ilegal";
-    desc = `Seluruh ${sessions.length} sesi login sesuai dengan baseline pemilik akun dari sisi perangkat, lokasi, dan waktu akses.`;
+    desc = `Seluruh ${sessions.length} sesi login sesuai dengan kebiasaan akun Anda dari sisi perangkat, lokasi, dan waktu akses.`;
   }
   card.classList.add(cls);
   $("verdictStatus").querySelector("span:last-child").textContent = statusText;
@@ -832,15 +820,17 @@ function renderAutoBaselineBar() {
 
   const tz = ab.anchorTzHours ?? 7;
   const tzStr = `UTC${tz >= 0 ? "+" : ""}${tz}`;
-  const regionLabel = `${escHtml(ab.anchorCountry || "Global")} (${ab.anchorLat.toFixed(2)}, ${ab.anchorLon.toFixed(2)})`;
+  const regionLabel = ab.anchorCountry && Number.isFinite(ab.anchorLat)
+    ? `${escHtml(ab.anchorCountry)} (${ab.anchorLat.toFixed(2)}, ${ab.anchorLon.toFixed(2)})`
+    : escHtml(ab.anchorCountry || "Global");
   const ispLabel = ab.trustedAutoIsps.length ? escHtml(ab.trustedAutoIsps.slice(0, 2).join(", ")) : "Otomatis dari riwayat";
 
   bar.innerHTML = `
-    <span class="bs-tag">Auto-Baseline Global</span>
-    <span>Negara Asal: <b>${regionLabel}</b></span>
+    <span class="bs-tag">Pola Kebiasaan Akun</span>
+    <span>Wilayah Asal: <b>${regionLabel}</b></span>
     <span>Zona Waktu: <b>${tzStr}</b></span>
-    <span>ISP Mayoritas: <b>${ispLabel}</b></span>
-    <span>Perangkat Dominan: <b>${escHtml(ab.dominantDevice || "—")}</b></span>
+    <span>Jaringan Utama: <b>${ispLabel}</b></span>
+    <span>Perangkat Utama: <b>${escHtml(ab.dominantDevice || "—")}</b></span>
   `;
   bar.classList.remove("hidden");
 }
@@ -855,8 +845,8 @@ function renderStatStrip() {
   const stats = [
     { label: "Total sesi login", value: totalSessions, sub: `${fmtDateTime(sessions[sessions.length-1].date).split(",")[0]} s.d. ${fmtDateTime(sessions[0].date).split(",")[0]}` },
     { label: "Alamat IP unik", value: uniqueIps, sub: `dari ${totalSessions} sesi` },
-    { label: "Jenis perangkat", value: uniqueDevices, sub: "berdasarkan User-Agent" },
-    { label: "Lokasi tidak teresolusi", value: unresolvedCount, sub: "umumnya alamat IPv6" },
+    { label: "Jenis perangkat", value: uniqueDevices, sub: "dari catatan perangkat" },
+    { label: "Lokasi belum diketahui", value: unresolvedCount, sub: "umumnya alamat IPv6" },
   ];
 
   $("statStrip").innerHTML = stats.map((s, idx) => `
@@ -899,8 +889,8 @@ function renderLocationGroupPanel() {
       country = s.geo.country;
     } else {
       key = UNRESOLVED_KEY;
-      label = "Lokasi Tidak Teresolusi";
-      country = "Umumnya alamat IPv6";
+      label = "Lokasi Belum Diketahui";
+      country = "Menggunakan alamat IPv6";
     }
     if (!groups[key]) groups[key] = { label, country, sessions: [], isUnresolved: key === UNRESOLVED_KEY };
     groups[key].sessions.push(s);
@@ -975,7 +965,7 @@ function renderLocationGroupPanel() {
           p.classList.toggle("active", p.dataset.filter === "IPV6");
         });
         renderTable();
-        showToast("Menampilkan sesi yang belum teresolusi (umumnya IPv6).");
+        showToast("Menampilkan sesi dengan alamat IPv6 (lokasi belum dapat dipetakan).");
       }
       if (state.map && Number.isFinite(lat) && Number.isFinite(lon)) {
         state.map.flyTo([lat, lon], 9, { duration: 0.9 });
@@ -1015,7 +1005,7 @@ function renderMap() {
   if (typeof L === "undefined") {
     const mapEl = $("map");
     if (mapEl) {
-      mapEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:var(--text-faint);font-size:13px;">Peta interaktif (Leaflet.js) gagal dimuat dari CDN. Tabel sesi, grafik, dan ekspor Excel/PDF tetap berfungsi normal.</div>`;
+      mapEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:var(--text-faint);font-size:13px;">Peta interaktif (Leaflet.js) gagal dimuat dari CDN. Tabel sesi, grafik, dan unduhan PDF tetap berfungsi normal.</div>`;
     }
     return;
   }
@@ -1247,225 +1237,6 @@ function chartOptions(isDoughnut) {
 }
 
 /* =========================================================================
-   EXPORT EXCEL — SheetJS, 3 sheet
-   ========================================================================= */
-
-function fitCols(aoa, minWidths, maxWidth = 70) {
-  const colCount = Math.max(...aoa.map(r => r.length), minWidths.length);
-  return Array.from({ length: colCount }, (_, idx) => {
-    let w = minWidths[idx] || 12;
-    for (const row of aoa) {
-      const val = row[idx];
-      if (val !== undefined && val !== null) {
-        const lines = String(val).split("\n");
-        for (const line of lines) {
-          w = Math.max(w, line.length + 3);
-        }
-      }
-    }
-    return { wch: Math.min(w, maxWidth) };
-  });
-}
-
-function wrapLines(text, maxLen = 88) {
-  const words = String(text || "").trim().split(/\s+/);
-  const out = [];
-  let cur = "";
-  for (const word of words) {
-    if (!cur) cur = word;
-    else if (cur.length + 1 + word.length <= maxLen) cur += " " + word;
-    else { out.push(cur); cur = word; }
-  }
-  if (cur) out.push(cur);
-  return out.length ? out : [""];
-}
-
-function buildExcelWorkbook() {
-  const sessions = state.sessions;
-  const wb = XLSX.utils.book_new();
-  const ab = state.autoBaseline;
-
-  /* ---- Sheet 1: Summary ---- */
-  const high = sessions.filter(s => s.level === "HIGH").length;
-  const med = sessions.filter(s => s.level === "MEDIUM").length;
-  const low = sessions.filter(s => s.level === "LOW").length;
-  const uniqueIps = new Set(sessions.map(s => s.ip)).size;
-  const uniqueDevices = new Set(sessions.map(s => s.device.type)).size;
-  const unresolvedCount = sessions.filter(s => !s.geo.resolved).length;
-  const maxScore = Math.max(...sessions.map(s => s.score), 0);
-
-  let kesimpulanRingkas = "AMAN: tidak ditemukan indikasi akses ilegal";
-  if (high > 0) kesimpulanRingkas = "TERINDIKASI AKSES TIDAK SAH: terdapat sesi berisiko tinggi";
-  else if (med > 0) kesimpulanRingkas = "PERLU VERIFIKASI: terdapat sesi berisiko sedang";
-
-  const summaryData = [
-    ["LAPORAN ANALISIS ARTEFAK BUKTI DIGITAL PADA LOG AKTIVITAS INSTAGRAM", ""],
-    ["Kerangka kerja: NIST SP 800-86 (Collection, Examination, Analysis, Reporting)", ""],
-    [],
-    ["IDENTITAS BARANG BUKTI", ""],
-    ["Sistem", "Analisis Artefak Login Instagram (NIST SP 800-86)"],
-    ["Tanggal laporan", fmtDateTime(new Date())],
-    ["Nama berkas", state.fileName || "-"],
-    ["SHA-256 berkas", state.fileHash || "-"],
-    [],
-    ["RINGKASAN HASIL ANALISIS", ""],
-    ["Kesimpulan Akhir", kesimpulanRingkas],
-    ["Metrik", "Nilai"],
-    ["Total Sesi Login", sessions.length],
-    ["IP Address Unik", uniqueIps],
-    ["Perangkat Unik", uniqueDevices],
-    ["Sesi Risiko Tinggi (HIGH)", high],
-    ["Sesi Risiko Sedang (MEDIUM)", med],
-    ["Sesi Risiko Rendah (LOW)", low],
-    ["Skor Risiko Maksimum", maxScore],
-    ["Lokasi Tidak Teresolusi (IPv6)", unresolvedCount],
-    ["Rentang Waktu Data Awal", fmtDateTime(sessions[sessions.length-1].date)],
-    ["Rentang Waktu Data Akhir", fmtDateTime(sessions[0].date)],
-    [],
-    ["THRESHOLD KLASIFIKASI RISIKO", ""],
-    ["Kategori", "Rentang Skor"],
-    ["HIGH", "Skor >= 75"],
-    ["MEDIUM", "Skor 40 - 74"],
-    ["LOW", "Skor < 40"],
-  ];
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
-  wsSummary["!cols"] = fitCols(summaryData, [34, 68], 76);
-  wsSummary["!rows"] = [{ hpt: 24 }, { hpt: 18 }];
-  wsSummary["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
-    { s: { r: 3, c: 0 }, e: { r: 3, c: 1 } },
-    { s: { r: 9, c: 0 }, e: { r: 9, c: 1 } },
-    { s: { r: 23, c: 0 }, e: { r: 23, c: 1 } },
-  ];
-  XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
-
-  /* ---- Sheet 2: Detail Log ---- */
-  const detailHeader = [
-    "No", "Waktu Login (Lokal)", "Timestamp Unix", "IP Address", "Tipe IP",
-    "ISP", "Kota", "Negara", "Proxy/VPN",
-    "Perangkat", "Tipe Perangkat", "User-Agent",
-    "Indikator Risiko", "Risk Score", "Klasifikasi", "SHA-256 Hash"
-  ];
-  const detailRows = sessions.map((s, idx) => [
-    idx + 1,
-    fmtDateTime(s.date),
-    s.timestamp,
-    s.ip,
-    s.isIpv6 ? "IPv6" : "IPv4",
-    s.geo.resolved ? s.geo.isp : "Tidak teresolusi",
-    s.geo.resolved ? s.geo.city : "Tidak teresolusi",
-    s.geo.resolved ? s.geo.country : "-",
-    s.geo.resolved ? (s.geo.isProxy ? "Ya" : "Tidak") : "Tidak dapat ditentukan",
-    s.device.label,
-    s.device.type,
-    s.userAgent,
-    s.flags.length ? s.flags.map(f => `${f.label} (+${f.weight})`).join("; ") : "Normal",
-    s.score,
-    s.level,
-    s.hash,
-  ]);
-  const detailAoa = [detailHeader, ...detailRows];
-  const wsDetail = XLSX.utils.aoa_to_sheet(detailAoa);
-  wsDetail["!cols"] = fitCols(
-    detailAoa,
-    [6, 22, 15, 22, 10, 28, 18, 14, 24, 24, 16, 42, 42, 12, 14, 67],
-    68
-  );
-  wsDetail["!rows"] = [{ hpt: 24 }, ...detailRows.map(() => ({ hpt: 20 }))];
-  wsDetail["!freeze"] = { xSplit: 0, ySplit: 1 };
-  wsDetail["!autofilter"] = { ref: `A1:P${detailRows.length + 1}` };
-  XLSX.utils.book_append_sheet(wb, wsDetail, "Detail Log");
-
-  /* ---- Sheet 3: Kesimpulan Forensik & Metodologi ---- */
-  const narasiParagraphs = buildForensicNarrative(sessions, { high, med, low, maxScore });
-  const methodData = [];
-  const methodMerges = [];
-  const addMergedRow = (text) => {
-    const r = methodData.length;
-    methodData.push([text, "", ""]);
-    methodMerges.push({ s: { r, c: 0 }, e: { r, c: 2 } });
-  };
-
-  addMergedRow("KESIMPULAN FORENSIK");
-  methodData.push([]);
-  narasiParagraphs.forEach((p, idx) => {
-    wrapLines(p, 92).forEach(line => addMergedRow(line));
-    if (idx < narasiParagraphs.length - 1) methodData.push([]);
-  });
-  methodData.push([]);
-
-  addMergedRow("METODOLOGI RISK SCORING (8 PARAMETER)");
-  methodData.push(["Parameter", "Kriteria", "Bobot"]);
-  PARAMS.forEach(p => methodData.push([p.name, p.desc, `+${RISK_WEIGHTS[p.key]}`]));
-  methodData.push([]);
-
-  addMergedRow("KONFIGURASI BASELINE");
-  methodData.push(["Parameter Baseline", "Nilai Aktif", "Keterangan"]);
-  methodData.push([
-    "Home Base (Negara Asal)",
-    ab?.anchorCountry ? `Auto-Baseline (${ab.anchorCountry})` : "Auto-Baseline (Global)",
-    "Negara dominan & radius 500 km lintas negara",
-  ]);
-  methodData.push([
-    "Trusted ISP",
-    ab?.trustedAutoIsps?.length ? `Auto-Baseline (${ab.trustedAutoIsps.join(", ")})` : "Auto-Baseline",
-    "Provider jaringan berulang (>= 2 sesi non-proxy di negara asal)",
-  ]);
-  methodData.push([]);
-
-  addMergedRow("KETERBATASAN PENELITIAN");
-  [
-    "Geolokasi IPv4 publik diselesaikan melalui failover API gratis (ipinfo.io, ipwho.is, ipapi.co, dan get.geojs.io), bukan posisi GPS perangkat.",
-    "Alamat IPv6 tidak dapat dipetakan ke kota oleh layanan publik gratis, namun tetap dinilai pada parameter non-geolokasi.",
-    "Kolom lokasi dan ISP untuk sesi IPv6 ditandai 'Tidak teresolusi' sebagai batasan teknis penelitian.",
-  ].forEach(item => wrapLines(item, 92).forEach(line => addMergedRow(line)));
-
-  const wsMethod = XLSX.utils.aoa_to_sheet(methodData);
-  wsMethod["!cols"] = [{ wch: 30 }, { wch: 58 }, { wch: 30 }];
-  wsMethod["!merges"] = methodMerges;
-  wsMethod["!rows"] = methodData.map((_, i) => ({ hpt: i === 0 ? 22 : 18 }));
-  XLSX.utils.book_append_sheet(wb, wsMethod, "Kesimpulan Forensik");
-
-  return wb;
-}
-
-function buildForensicNarrative(sessions, { high, med, low, maxScore }) {
-  const total = sessions.length;
-  const highSessions = sessions.filter(s => s.level === "HIGH");
-
-  let paragraphs = [];
-  paragraphs.push(`Berdasarkan analisis terhadap ${total} sesi login yang tercatat dalam riwayat aktivitas Instagram, menggunakan framework NIST SP 800-86 (tahap Collection, Examination, Analysis, dan Reporting), ditemukan distribusi tingkat risiko sebagai berikut: ${high} sesi berkategori HIGH, ${med} sesi berkategori MEDIUM, dan ${low} sesi berkategori LOW, dengan skor risiko maksimum sebesar ${maxScore} dari skala 100.`);
-
-  if (high > 0) {
-    const contoh = highSessions[0];
-    const indikator = contoh.flags.map(f => f.label).join(", ");
-    paragraphs.push(`Salah satu sesi berisiko tinggi tercatat pada ${fmtDateTime(contoh.date)} dari IP ${contoh.ip} dengan indikator: ${indikator}. Akumulasi bobot indikator tersebut mencapai ambang HIGH (≥75), sehingga sesi ini perlu dikonfirmasi kepada pemilik akun sebagai dugaan akses ilegal.`);
-    paragraphs.push(`KESIMPULAN: Akun terindikasi diakses oleh pihak yang tidak berwenang. Tindakan yang disarankan: (1) mengganti kata sandi, (2) mengaktifkan autentikasi dua faktor, (3) meninjau dan mengakhiri sesi aktif yang tidak dikenali, (4) memeriksa perangkat yang tertaut ke akun.`);
-  } else if (med > 0) {
-    paragraphs.push(`Tidak ditemukan sesi dengan risiko tinggi, namun terdapat ${med} sesi yang menunjukkan satu atau lebih indikator anomali ringan hingga sedang (skor 40–74). Sesi-sesi ini perlu diverifikasi secara manual oleh pemilik akun untuk memastikan keabsahannya.`);
-    paragraphs.push(`KESIMPULAN: Tidak ada bukti kuat akses ilegal, namun disarankan kewaspadaan dan verifikasi manual terhadap sesi yang ditandai.`);
-  } else {
-    paragraphs.push(`Seluruh sesi login berada pada kategori risiko rendah (skor <40). Perangkat, lokasi, dan waktu akses sesuai dengan baseline pemilik akun.`);
-    paragraphs.push(`KESIMPULAN: Tidak ditemukan indikasi akses ilegal pada akun ini selama periode data yang dianalisis.`);
-  }
-
-  const ipv6Count = sessions.filter(s => s.isIpv6).length;
-  if (ipv6Count > 0) {
-    paragraphs.push(`Catatan: ${ipv6Count} dari ${total} sesi menggunakan alamat IPv6 yang tidak dapat diresolusi lokasinya melalui API geolokasi gratis. Kondisi ini merupakan keterbatasan teknis penelitian. Sesi tersebut tetap dinilai pada parameter yang tidak bergantung pada geolokasi.`);
-  }
-
-  return paragraphs;
-}
-
-function exportToExcel() {
-  if (typeof XLSX === "undefined") { showToast("Pustaka Excel (SheetJS) gagal dimuat, cek koneksi lalu muat ulang halaman."); return; }
-  const wb = buildExcelWorkbook();
-  const filename = `Laporan_Forensik_Instagram_${new Date().toISOString().slice(0, 10)}.xlsx`;
-  XLSX.writeFile(wb, filename);
-}
-
-/* =========================================================================
    EVENT HANDLERS
    ========================================================================= */
 
@@ -1550,9 +1321,9 @@ async function processText(name, text) {
     if (state.map) { state.map.remove(); state.map = null; }
     $("fileChipWrap").innerHTML = "";
     $("results").classList.add("hidden");
+    $("landingGuide")?.classList.remove("hidden");
     $("loader").classList.add("hidden");
     $("progressWrap").classList.add("hidden");
-    setNistStage(-1);
     fileInput.value = "";
   });
 
@@ -1563,18 +1334,13 @@ async function processText(name, text) {
     state.sessions = []; state.rawEntries = []; state.autoBaseline = null;
     $("fileChipWrap").innerHTML = "";
     $("results").classList.add("hidden");
+    $("landingGuide")?.classList.remove("hidden");
     cmdLog(`[Error] Proses dihentikan: ${err.message}`, "warn");
     showToast("Berkas ditolak: " + err.message, 4600);
     $("loader").classList.add("hidden");
     $("progressWrap").classList.add("hidden");
-    setNistStage(-1);
   }
 }
-
-$("btnExportExcel").addEventListener("click", () => {
-  if (!state.sessions.length) return;
-  exportToExcel();
-});
 
 /* ---------------------- INTERAKSI TAMBAHAN (FILTER, RESCORE, MODAL, PRESET) ---------------------- */
 function escHtml(v) {
@@ -1599,11 +1365,11 @@ function openSessionModal(idx) {
     <div class="modal-row"><span>Status &amp; Skor</span><span><span class="risk-pill ${s.level}">${s.level} · Skor ${s.score}/100</span></span></div>
     <div class="modal-row"><span>Waktu (UTC)</span><span class="mono">${s.date.toISOString()} (Epoch: ${s.timestamp})</span></div>
     <div class="modal-row"><span>Alamat IP</span><span class="mono">${escHtml(s.ip)} (${s.isIpv6 ? "IPv6" : "IPv4"})</span></div>
-    <div class="modal-row"><span>Lokasi Spasial (ISP)</span><span>${locFull}<br><small style="color:var(--text-faint);">Catatan: geolokasi IPv4 menunjukkan kota routing/CGNAT ISP pada pangkalan data BGP, bukan titik GPS perangkat.</small></span></div>
-    <div class="modal-row"><span>Rumus Haversine</span><span>${havInfo}</span></div>
-    <div class="modal-row"><span>Penyedia ISP</span><span>${s.geo.resolved ? escHtml(s.geo.isp) : "Tidak dapat dipastikan"}</span></div>
-    <div class="modal-row"><span>Perangkat Ringkas</span><span>${escHtml(s.device.label)} (${escHtml(s.device.os)})</span></div>
-    <div class="modal-row"><span>User-Agent Asli</span><span class="mono" style="color:var(--text-dim);font-size:11.5px;">${escHtml(s.userAgent || "—")}</span></div>
+    <div class="modal-row"><span>Perkiraan Lokasi</span><span>${locFull}<br><small style="color:var(--text-faint);">Catatan: titik kota berasal dari perkiraan jaringan internet (bukan GPS HP), sehingga dapat bergeser ke kota terdekat.</small></span></div>
+    <div class="modal-row"><span>Jarak &amp; Kecepatan</span><span>${havInfo}</span></div>
+    <div class="modal-row"><span>Jaringan Internet (ISP)</span><span>${s.geo.resolved ? escHtml(s.geo.isp) : "Tidak dapat dipastikan"}</span></div>
+    <div class="modal-row"><span>Perangkat</span><span>${escHtml(s.device.label)} (${escHtml(s.device.os)})</span></div>
+    <div class="modal-row"><span>Info Aplikasi / Browser</span><span class="mono" style="color:var(--text-dim);font-size:11.5px;">${escHtml(s.userAgent || "—")}</span></div>
     <div class="modal-row"><span>Indikator Risiko</span><span>${flagsDetail}</span></div>
     <div class="modal-row">
       <span>SHA-256 Sesi</span>
@@ -1668,57 +1434,98 @@ if ($("tableSearch")) {
   });
 }
 
-/* ---------------------- TABEL METODOLOGI & LAB INTERAKTIF ---------------------- */
-if ($("methodBody")) {
-  $("methodBody").innerHTML = PARAMS.map(p => `
-    <tr><td>${p.name}</td><td>${p.desc}</td><td class="weight">+${RISK_WEIGHTS[p.key]}</td></tr>
-  `).join("");
-}
-
-const NIST_INSPECT_DATA = [
+/* ---------------------- PANDUAN INTERAKTIF HALAMAN AWAL ---------------------- */
+const GUIDE_PREP_ITEMS = [
   {
-    badge: "01 · COLLECTION",
-    title: "Membaca File & Membuat Segel SHA-256",
-    text: "File login_activity.json dibaca langsung di memori perangkat lalu dihitung kode SHA-256 sebagai bukti bahwa isi file asli tidak berubah.",
-    fn: "handleFile() → sha256Hex()"
+    badge: "Langkah 01",
+    title: "Buka Pengaturan Akun Instagram",
+    text: "Masuk ke aplikasi Instagram di HP atau lewat browser, buka Pengaturan, pilih Pusat Akun, lalu buka menu Informasi dan izin Anda."
   },
   {
-    badge: "02 · EXAMINATION",
-    title: "Mengurai Data Login & Mencari Lokasi IP",
-    text: "Mengambil daftar IP, jenis perangkat, dan jam login dari JSON, memisahkan IPv6, serta mencari kota dan ISP untuk IPv4.",
-    fn: "parseLoginActivityJson() → geolocateIp()"
+    badge: "Langkah 02",
+    title: "Unduh Aktivitas Login Format JSON",
+    text: "Pilih Unduh informasi Anda, centang bagian Log Aktivitas Login, lalu ubah format berkas menjadi JSON (bukan HTML) sebelum meminta unduhan."
   },
   {
-    badge: "03 · ANALYSIS",
-    title: "Menghitung Jarak Haversine & 8 Skor Risiko",
-    text: "Mengukur jarak dan kecepatan antar-login, mengecek VPN, jam dini hari, perangkat baru, lalu menjumlahkan skor (maksimal 100).",
-    fn: "haversineKm() → scoreSessions()"
-  },
-  {
-    badge: "04 · REPORTING",
-    title: "Menampilkan Peta, Grafik, & Laporan Siap Cetak",
-    text: "Menyajikan ringkasan keamanan akun, peta rute perjalanan, 4 grafik pola login, serta unduhan Excel dan PDF.",
-    fn: "renderAll() → buildExcelWorkbook() / printReport()"
+    badge: "Langkah 03",
+    title: "Buka File & Unggah ke Kotak di Atas",
+    text: "Buka file ZIP kiriman Instagram, temukan berkas bernama login_activity.json (minimal lebih dari 20 riwayat login), lalu pilih atau seret ke kotak di atas untuk melihat hasilnya."
   }
 ];
 
-document.querySelectorAll(".nist-step[data-nist]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const idx = Number(btn.dataset.nist);
-    const info = NIST_INSPECT_DATA[idx];
-    const detail = $("nistDetail");
-    if (!info || !detail) return;
-    const isSame = btn.classList.contains("inspecting") && !detail.classList.contains("hidden");
-    document.querySelectorAll(".nist-step[data-nist]").forEach(b => b.classList.remove("inspecting"));
-    if (isSame) {
-      detail.classList.add("hidden");
-      return;
-    }
-    btn.classList.add("inspecting");
-    $("ndBadge").textContent = info.badge;
-    $("ndTitle").textContent = info.title;
-    $("ndText").textContent = info.text;
-    $("ndFn").textContent = info.fn;
-    detail.classList.remove("hidden");
+const GUIDE_CHECK_ITEMS = [
+  {
+    badge: "Lokasi & Rute",
+    title: "Cek Perpindahan Lokasi yang Tidak Wajar",
+    text: "Sistem memetakan kota asal dari setiap login lalu menandai jika akun tiba-tiba dibuka dari tempat yang sangat jauh dalam selang waktu yang mustahil ditempuh perjalanan biasa."
+  },
+  {
+    badge: "Perangkat & Jaringan",
+    title: "Deteksi HP Asing, VPN, & Jam Malam",
+    text: "Setiap sesi diperiksa apakah memakai HP atau browser baru yang belum pernah dipakai sebelumnya, memakai jaringan VPN atau server luar, serta login tengah malam yang tidak wajar."
+  },
+  {
+    badge: "Privasi & Laporan",
+    title: "Diproses di Perangkat Anda & Jadi File PDF",
+    text: "Semua riwayat hanya dibaca langsung di HP atau laptop Anda tanpa pernah dikirim ke pihak lain. Setelah selesai, seluruh temuan dapat diunduh sebagai satu file PDF yang rapi."
+  }
+];
+
+function bindGuideDrawer({ attr, items, detailId, badgeId, titleId, textId, openCue, closeCue }) {
+  const buttons = document.querySelectorAll(`.guide-btn[${attr}]`);
+  const drawer = $(detailId);
+  if (!buttons.length || !drawer) return;
+
+  buttons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute(attr));
+      const item = items[idx];
+      if (!item) return;
+
+      const wasOpen = btn.classList.contains("is-open") && !drawer.classList.contains("hidden");
+      buttons.forEach(b => {
+        b.classList.remove("is-open");
+        b.setAttribute("aria-expanded", "false");
+        const cue = b.querySelector(".gc-cue");
+        if (cue) cue.textContent = openCue;
+      });
+
+      if (wasOpen) {
+        drawer.classList.add("hidden");
+        return;
+      }
+
+      btn.classList.add("is-open");
+      btn.setAttribute("aria-expanded", "true");
+      const cue = btn.querySelector(".gc-cue");
+      if (cue) cue.textContent = closeCue;
+
+      $(badgeId).textContent = item.badge;
+      $(titleId).textContent = item.title;
+      $(textId).textContent = item.text;
+      drawer.classList.remove("hidden");
+    });
   });
+}
+
+bindGuideDrawer({
+  attr: "data-prep",
+  items: GUIDE_PREP_ITEMS,
+  detailId: "prepDetail",
+  badgeId: "prepBadge",
+  titleId: "prepTitle",
+  textId: "prepText",
+  openCue: "Lihat cara ▾",
+  closeCue: "Tutup ▲",
+});
+
+bindGuideDrawer({
+  attr: "data-check",
+  items: GUIDE_CHECK_ITEMS,
+  detailId: "checkDetail",
+  badgeId: "checkBadge",
+  titleId: "checkTitle",
+  textId: "checkText",
+  openCue: "Lihat detail ▾",
+  closeCue: "Tutup ▲",
 });
